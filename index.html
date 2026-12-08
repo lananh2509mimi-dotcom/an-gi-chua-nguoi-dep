@@ -1,0 +1,318 @@
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hôm nay ăn gì?</title>
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: "Trebuchet MS", sans-serif;
+  background: linear-gradient(135deg,#fff0c2,#ffd6df,#d9f5ff);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 25px 12px;
+  overflow-x: hidden;
+}
+
+.container {
+  width: 100%;
+  max-width: 650px;
+  text-align: center;
+  background: rgba(255,255,255,.88);
+  border-radius: 30px;
+  padding: 30px 18px;
+  box-shadow: 0 15px 45px #9b6b6b30;
+}
+
+h1 {
+  color: #ff6283;
+  font-size: clamp(27px,6vw,40px);
+  margin: 0 0 8px;
+}
+
+.subtitle {
+  color: #777;
+  margin-bottom: 25px;
+  font-size: 15px;
+}
+
+.wheel-box {
+  position: relative;
+  width: min(88vw, 440px);
+  aspect-ratio: 1;
+  margin: auto;
+}
+
+canvas {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  filter: drop-shadow(0 7px 10px #0002);
+}
+
+.pointer {
+  position: absolute;
+  z-index: 5;
+  top: -13px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 0;
+  height: 0;
+  border-left: 19px solid transparent;
+  border-right: 19px solid transparent;
+  border-top: 43px solid #ff477e;
+  filter: drop-shadow(0 3px 2px #0003);
+}
+
+.center {
+  position: absolute;
+  width: 65px;
+  height: 65px;
+  background: white;
+  border: 6px solid #ffcb59;
+  border-radius: 50%;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%,-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 27px;
+  box-shadow: 0 3px 8px #0002;
+}
+
+button {
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: bold;
+  transition: .2s;
+}
+
+.spin {
+  margin-top: 28px;
+  padding: 17px 45px;
+  background: linear-gradient(135deg,#ff6485,#ff9b52);
+  color: white;
+  font-size: 21px;
+  border-radius: 50px;
+  box-shadow: 0 6px 0 #d94b68;
+}
+
+.spin:hover { transform: translateY(-3px); }
+.spin:active { transform: translateY(3px); }
+.spin:disabled { opacity: .6; cursor: wait; }
+
+.result {
+  margin-top: 25px;
+  min-height: 75px;
+  color: #ff6485;
+  font-size: 23px;
+  font-weight: bold;
+}
+
+.result small {
+  display: block;
+  color: #888;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+.reset {
+  background: #fff0f3;
+  color: #ff6485;
+  border: 2px solid #ffc3d0;
+  border-radius: 20px;
+  padding: 10px 22px;
+  margin-top: 5px;
+}
+
+.footer {
+  color: #aaa;
+  font-size: 12px;
+  margin-top: 22px;
+}
+</style>
+</head>
+<body>
+
+<div class="container">
+  <h1>🍳 HÔM NAY ĂN GÌ? 🍳</h1>
+  <div class="subtitle">
+    Không cần suy nghĩ nữa, để vũ trụ quyết định!
+  </div>
+
+  <div class="wheel-box">
+    <div class="pointer"></div>
+    <canvas id="wheel" width="700" height="700"></canvas>
+    <div class="center">🍜</div>
+  </div>
+
+  <button class="spin" id="spinBtn" onclick="spinWheel()">
+    🎯 QUAY NGAY!
+  </button>
+
+  <div class="result" id="result">
+    <small>✨ Đang chờ vận may gọi tên...</small>
+    Ăn gì đây ta?
+  </div>
+
+  <button class="reset" onclick="resetWheel()">
+    ↻ Quay lại từ đầu
+  </button>
+
+  <div class="footer">
+    Made with 🍓 & một chiếc bụng đói
+  </div>
+</div>
+
+<script>
+const foods = [
+  "🥣 Cháo",
+  "🍚 Xôi đỗ đen",
+  "🍛 Xôi xéo",
+  "🌽 Xôi ngô",
+  "🍙 Bánh dày giò",
+  "🥟 Bánh giò",
+  "🌿 Bánh khúc",
+  "🥖 Bánh mì thịt",
+  "🍠 Khoai lang trứng"
+];
+
+const colors = [
+  "#FF8A80",
+  "#FFD166",
+  "#7BDCB5",
+  "#70C1FF",
+  "#C8A2E8",
+  "#FFB6C1",
+  "#A8D672",
+  "#FFAD69",
+  "#91D8D2"
+];
+
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+const total = foods.length;
+const arc = Math.PI * 2 / total;
+
+let rotation = 0;
+let spinning = false;
+
+function drawWheel() {
+  const cx = 350, cy = 350, radius = 335;
+
+  ctx.clearRect(0,0,700,700);
+
+  for(let i=0;i<total;i++) {
+    const start = rotation + i*arc - Math.PI/2;
+    const end = start + arc;
+
+    ctx.beginPath();
+    ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy,radius,start,end);
+    ctx.closePath();
+    ctx.fillStyle = colors[i];
+    ctx.fill();
+
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    ctx.save();
+    ctx.translate(cx,cy);
+    ctx.rotate(start+arc/2);
+
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#493333";
+    ctx.font = "bold 24px Arial";
+    ctx.fillText(foods[i],radius-25,0);
+
+    ctx.restore();
+  }
+
+  ctx.beginPath();
+  ctx.arc(cx,cy,radius,0,Math.PI*2);
+  ctx.strokeStyle = "#ffffff";
+  ctx.lineWidth = 12;
+  ctx.stroke();
+}
+
+function spinWheel() {
+  if(spinning) return;
+
+  spinning = true;
+  document.getElementById("spinBtn").disabled = true;
+  document.getElementById("result").innerHTML =
+    "<small>🎰 Đang quay, đang quay...</small> Sắp có đáp án!";
+
+  const extra = Math.random()*Math.PI*2;
+  const startRotation = rotation;
+  const target = rotation + Math.PI*2*7 + extra;
+  const duration = 5000;
+  const startTime = performance.now();
+
+  function animate(now) {
+    let progress = Math.min((now-startTime)/duration,1);
+
+    // Hiệu ứng chậm dần
+    let ease = 1-Math.pow(1-progress,4);
+
+    rotation = startRotation+(target-startRotation)*ease;
+    drawWheel();
+
+    if(progress<1) {
+      requestAnimationFrame(animate);
+    } else {
+      rotation = rotation%(Math.PI*2);
+      drawWheel();
+      showResult();
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+
+function showResult() {
+  // Vị trí kim ở đỉnh vòng quay
+  let angle = ((-rotation % (Math.PI*2)) + Math.PI*2)
+              % (Math.PI*2);
+
+  let index = Math.floor(angle/arc);
+  index = Math.min(index,total-1);
+
+  document.getElementById("result").innerHTML =
+    `<small>🎉 CHỐT ĐƠN! HÔM NAY ĂN:</small>
+     ${foods[index]} ❤️`;
+
+  document.getElementById("spinBtn").disabled = false;
+  spinning = false;
+
+  document.getElementById("spinBtn").textContent =
+    "🎯 QUAY LẠI!";
+}
+
+function resetWheel() {
+  if(spinning) return;
+  rotation = 0;
+  drawWheel();
+
+  document.getElementById("result").innerHTML =
+    "<small>✨ Đang chờ vận may gọi tên...</small> Ăn gì đây ta?";
+
+  document.getElementById("spinBtn").textContent =
+    "🎯 QUAY NGAY!";
+}
+
+drawWheel();
+</script>
+</body>
+</html>
